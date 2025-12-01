@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Input-Output Guess Game</title>
+<style>
+body {
+  font-family: 'Comic Sans MS', sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #f7f0ff;
+  padding: 20px;
+}
+
+h1 { margin-bottom: 10px; }
+
+.level-buttons {
+  margin: 10px;
+}
+
+.level-buttons button {
+  margin: 0 5px;
+  padding: 10px 20px;
+  font-size: 18px;
+  border-radius: 12px;
+  border: none;
+  background: #cc99ff;
+  color: white;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.level-buttons button.active {
+  background: #ff66cc;
+  font-weight: bold;
+  transform: scale(1.1);
+}
+
+.box-container {
+  display: flex;
+  align-items: center;
+  margin: 20px;
+  position: relative;
+}
+
+.input-box, .output-box {
+  width: 240px;      /* doubled */
+  height: 240px;     /* doubled */
+  border-radius: 30px;
+  background: #fff;
+  box-shadow: 2px 2px 10px rgba(0,0,0,0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 112px;  /* doubled */
+  font-weight: bold;
+  margin: 0 80px;    /* increased spacing for bigger boxes */
+  position: relative;
+}
+
+.answer-area {
+  width: 240px;      /* doubled */
+  height: 240px;     /* doubled */
+  border-radius: 30px;
+  background: #ffe6f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 112px;  /* doubled */
+  font-weight: bold;
+  border: 4px dashed #ff99cc;
+  position: relative;
+  overflow: visible;
+}
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.tile {
+  width: 50px;
+  height: 50px;
+  margin: 5px;
+  background: #ffccff;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: bold;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: 1px 1px 5px rgba(0,0,0,0.2);
+  transition: transform 0.1s;
+}
+
+.tile:active { transform: scale(0.9); }
+
+button#submitBtn {
+  margin-top: 15px;
+  padding: 10px 20px;
+  font-size: 18px;
+  border-radius: 12px;
+  border: none;
+  background: #cc99ff;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 1px 1px 5px rgba(0,0,0,0.3);
+}
+
+/* Bouncing input animation */
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-15px); }
+}
+
+/* Output dramatic transformation */
+.output-animate {
+  animation: transformOut 1s ease forwards;
+}
+
+@keyframes transformOut {
+  0% { transform: scale(1) rotate(0deg); color: black; font-size: 112px; }
+  50% { transform: scale(1.8) rotate(20deg); color: #ff66cc; font-size: 160px; }
+  100% { transform: scale(1) rotate(0deg); color: black; font-size: 112px; }
+}
+
+/* Sparkle effect */
+.sparkle {
+  position: absolute;
+  width: 24px;  /* bigger sparkles for larger boxes */
+  height: 24px;
+  background: yellow;
+  border-radius: 50%;
+  animation: sparkleAnim 0.8s linear forwards;
+}
+
+@keyframes sparkleAnim {
+  0% { transform: scale(1) translate(0,0); opacity: 1; }
+  100% { transform: scale(0) translate(120px,-120px); opacity: 0; }
+}
+</style>
+</head>
+<body>
+
+<h1>Input-Output Guess Game</h1>
+
+<div class="level-buttons">
+  <button id="level1Btn" class="active">Level 1 (0-10)</button>
+  <button id="level2Btn">Level 2 (0-20)</button>
+</div>
+
+<div class="box-container">
+  <div class="input-box" id="inputNum"></div>
+  <div class="answer-area" id="userAnswer"></div>
+  <div class="output-box" id="outputNum"></div>
+</div>
+
+<div class="tiles" id="tilesContainer">
+  <div class="tile">0</div>
+  <div class="tile">1</div>
+  <div class="tile">2</div>
+  <div class="tile">3</div>
+  <div class="tile">4</div>
+  <div class="tile">5</div>
+  <div class="tile">6</div>
+  <div class="tile">7</div>
+  <div class="tile">8</div>
+  <div class="tile">9</div>
+  <div class="tile">+</div>
+  <div class="tile">-</div>
+  <div class="tile" id="clear">C</div>
+</div>
+
+<button id="submitBtn">Submit</button>
+
+<!-- Sounds -->
+<audio id="rightSound" src="right.mp3"></audio>
+<audio id="wrongSound" src="wrong.mp3"></audio>
+
+<script>
+let inputNum = 0;
+let outputNum = 0;
+let correctOperator = '';
+let correctNumber = 0;
+let userInput = '';
+let level = 1; // default Level 1
+
+function getRandomInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+// Generate problem based on current level
+function generateProblem() {
+  const maxInput = level === 1 ? 10 : 20;
+  inputNum = getRandomInt(0, maxInput);
+
+  // Determine operator randomly
+  const change = getRandomInt(0, 8); // max change ±8
+  if(Math.random() < 0.5) { // addition
+    correctOperator = '+';
+    correctNumber = Math.min(change, maxInput - inputNum); // keep output in range
+  } else { // subtraction
+    correctOperator = '-';
+    correctNumber = Math.min(change, inputNum);
+  }
+
+  outputNum = correctOperator === '+' ? inputNum + correctNumber : inputNum - correctNumber;
+
+  document.getElementById('inputNum').textContent = inputNum;
+  document.getElementById('outputNum').textContent = outputNum;
+  document.getElementById('userAnswer').textContent = '';
+  userInput = '';
+
+  document.getElementById('inputNum').style.animation = 'bounce 1s infinite';
+}
+
+// Update user input
+function updateUserInput(value) {
+  userInput += value;
+  document.getElementById('userAnswer').textContent = userInput;
+}
+
+// Tile clicks
+document.querySelectorAll('.tile').forEach(tile => {
+  tile.addEventListener('click', () => {
+    const val = tile.textContent;
+    if(val === 'C') {
+      userInput = '';
+      document.getElementById('userAnswer').textContent = '';
+    } else {
+      updateUserInput(val);
+    }
+  });
+});
+
+// Sparkle effect
+function createSparkles(container, count=15) {
+  for(let i=0;i<count;i++){
+    const sparkle = document.createElement('div');
+    sparkle.classList.add('sparkle');
+    sparkle.style.top = `${Math.random()*240}px`;
+    sparkle.style.left = `${Math.random()*240}px`;
+    container.appendChild(sparkle);
+    setTimeout(()=>container.removeChild(sparkle), 800);
+  }
+}
+
+// Submit answer
+document.getElementById('submitBtn').addEventListener('click', () => {
+  const outputBox = document.getElementById('outputNum');
+  const match = userInput.match(/^([+-])(\d+)$/);
+  if(match){
+    const [_, op, numStr] = match;
+    const num = parseInt(numStr);
+    if(op === correctOperator && num === correctNumber){
+      document.getElementById('rightSound').play();
+      outputBox.classList.add('output-animate');
+      createSparkles(outputBox, 15);
+      setTimeout(() => outputBox.classList.remove('output-animate'), 1000);
+      setTimeout(generateProblem, 1500);
+    } else {
+      document.getElementById('wrongSound').play();
+    }
+  } else {
+    document.getElementById('wrongSound').play();
+  }
+});
+
+// Level buttons
+document.getElementById('level1Btn').addEventListener('click', () => {
+  level = 1;
+  document.getElementById('level1Btn').classList.add('active');
+  document.getElementById('level2Btn').classList.remove('active');
+  generateProblem();
+});
+
+document.getElementById('level2Btn').addEventListener('click', () => {
+  level = 2;
+  document.getElementById('level2Btn').classList.add('active');
+  document.getElementById('level1Btn').classList.remove('active');
+  generateProblem();
+});
+
+// Initialize first problem
+generateProblem();
+</script>
+</body>
+</html>
